@@ -19,7 +19,7 @@ option(ASAN "Build with address sanitizer" OFF)
 option(UBSAN "Build with undefined behavior sanitizer" OFF)
 
 include(util.cmake)
-project(certifaiger VERSION 10.4.0)
+project(certifaiger VERSION 10.4.1)
 if(APPLE AND STATIC)
   message(STATUS "Static executables are unavailable on macOS; using dynamic system libraries")
   set(STATIC OFF)

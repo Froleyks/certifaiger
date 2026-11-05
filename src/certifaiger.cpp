@@ -356,24 +356,33 @@ std::array<std::array<predicates, times>, circuits> encode_predicates(
   return predicates;
 }
 
-// Always match the shape of the model Q (combination of fairness and justice).
-// Additional signals are ignored, and missing signals are set to 1.
-// Existing signals are mapped and negated; padding remains constant true.
+unsigned fairness_size() {
+  return std::max(model->num_fairness, witness->num_fairness);
+}
+
+unsigned justice_size(unsigned i) {
+  const unsigned witness_size =
+      i < witness->num_justice ? witness->justice[i].size : 0u;
+  return std::max(model->justice[i].size, witness_size);
+}
+
+// Keep the model group count and pad corresponding signal lists to their maximum.
+// Missing negated signals are false in the model and true in the witness.
 std::vector<unsigned> flatten_Q(const aiger *circuit,
                                 const std::vector<unsigned> &map) {
   std::vector<unsigned> lits;
-  unsigned size = model->num_fairness;
+  unsigned size = fairness_size();
   for (unsigned i = 0; i < model->num_justice; i++)
-    size += model->justice[i].size;
+    size += justice_size(i);
   lits.reserve(size);
-  for (unsigned i = 0; i < model->num_fairness; i++) {
-    unsigned q{1};
+  for (unsigned i = 0; i < fairness_size(); i++) {
+    unsigned q = circuit == model ? 0u : 1u;
     if (i < circuit->num_fairness) q = aiger_not(map[circuit->fairness[i].lit]);
     lits.push_back(q);
   }
   for (unsigned i = 0; i < model->num_justice; i++) {
-    for (unsigned j = 0; j < model->justice[i].size; j++) {
-      unsigned q{1};
+    for (unsigned j = 0; j < justice_size(i); j++) {
+      unsigned q = circuit == model ? 0u : 1u;
       if (i < circuit->num_justice && j < circuit->justice[i].size)
         q = aiger_not(map[circuit->justice[i].lits[j]]);
       lits.push_back(q);
@@ -383,15 +392,15 @@ std::vector<unsigned> flatten_Q(const aiger *circuit,
   return lits;
 }
 
-// Reconstruct Q from negated literals in the model's fairness/justice shape.
+// Reconstruct Q using the same padded shape as flatten_Q.
 unsigned disjoin_Q(const std::vector<unsigned> &lits) {
   unsigned predicate{1}, fair{0};
   unsigned pos{0};
-  for (unsigned i = 0; i < model->num_fairness; i++)
+  for (unsigned i = 0; i < fairness_size(); i++)
     fair = disj(fair, lits.at(pos++));
   for (unsigned i = 0; i < model->num_justice; i++) {
     unsigned rank{fair};
-    for (unsigned j = 0; j < model->justice[i].size; j++)
+    for (unsigned j = 0; j < justice_size(i); j++)
       rank = disj(rank, lits.at(pos++));
     predicate = conj(predicate, rank);
   }
@@ -441,25 +450,25 @@ void simulates(const std::array<predicates, times> &W,
                const std::array<predicates, times> &M,
                const std::vector<unsigned> &Qst_lits_witness,
                const std::vector<unsigned> &Qst_lits_model) {
-  { // Reset: R[K] ∧ C → R'[K] ∧ C'
+  { // Reset: R₀[K] ∧ C₀ → R'₀[K] ∧ C'₀
     unsigned reset_antecedent = conj(M[0].RK, M[0].C);
     unsigned reset_consequent = conj(W[0].RK, W[0].C);
     unsigned reset = imply(reset_antecedent, reset_consequent);
     aiger_add_output(check, aiger_not(reset), "Reset");
   }
-  { // Transition: Fst[K] ∧ Cs ∧ Ct ∧ C's → F'st[K] ∧ C't
+  { // Transition: F₀₁[K] ∧ C₀ ∧ C₁ ∧ C'₀ → F'₀₁[K] ∧ C'₁
     unsigned transition_antecedent = conj(M[0].FK, M[0].C, M[1].C, W[0].C);
     unsigned transition_consequent = conj(W[0].FK, W[1].C);
     unsigned transition = imply(transition_antecedent, transition_consequent);
     aiger_add_output(check, aiger_not(transition), "Transition");
   }
-  { // Safety: P' ∧ C ∧ C' → P
+  { // Safety: C₀ ∧ C'₀ ∧ P'₀ → P₀
     unsigned safety_antecedent = conj(M[0].C, W[0].C, W[0].P);
     unsigned safety_consequent = M[0].P;
     unsigned safety = imply(safety_antecedent, safety_consequent);
     aiger_add_output(check, aiger_not(safety), "Safety");
   }
-  { // Liveness: ∧i∈{s,t}(Ci ∧ C'i ∧ P'i) ∧ F'_st[L'] → ∧q∈Q(q'st → qst)
+  { // Liveness: ⋀ᵢ∈{0,1} (Cᵢ ∧ C'ᵢ ∧ P'ᵢ) ∧ F'₀₁[L'] → ⋀q∈Q (q'₀₁ → q₀₁)
     unsigned live_guard{1};
     for (unsigned i = 0; i < 2; ++i)
       live_guard = conj(live_guard, M[i].C, W[i].C, W[i].P);
@@ -475,13 +484,13 @@ void simulates(const std::array<predicates, times> &W,
 }
 
 void inductive(const std::array<predicates, times> &W) {
-  { // Base: R'[L'] ∧ C'→ P'
+  { // Base: R₀[L] ∧ C₀ → P₀
     unsigned base_antecedent = conj(W[0].R, W[0].C);
     unsigned base_consequent = W[0].P;
     unsigned base = imply(base_antecedent, base_consequent);
     aiger_add_output(check, aiger_not(base), "Base");
   }
-  { // Inductive: F'st[L'] ∧ C's ∧ C't ∧ P's → P't
+  { // Induction: F₀₁[L] ∧ C₀ ∧ C₁ ∧ P₀ → P₁
     unsigned inductive_antecedent = conj(W[0].F, W[0].C, W[1].C, W[0].P);
     unsigned inductive_consequent = W[1].P;
     unsigned inductive = imply(inductive_antecedent, inductive_consequent);
@@ -495,7 +504,7 @@ void ranked(const std::array<predicates, times> &W, //
             const std::vector<unsigned> &Qtu_lits)
 
 {
-  { // Decrease: ∧i∈{s,t}(C'i ∧ P'i) ∧ F'st[L'] → Q'ts
+  { // Decrease: ⋀ᵢ∈{0,1} (Cᵢ ∧ Pᵢ) ∧ F₀₁[L] → Q₁₀
     unsigned decrease_guard{1};
     for (unsigned i = 0; i < 2; ++i)
       decrease_guard = conj(decrease_guard, W[i].C, W[i].P);
@@ -504,7 +513,7 @@ void ranked(const std::array<predicates, times> &W, //
     unsigned decrease = imply(decrease_antecedent, decrease_consequent);
     aiger_add_output(check, aiger_not(decrease), "Decrease");
   }
-  { // Closure: ∧i∈{s,t,u}(C'i ∧ P'i) ∧ F'st[L'] ∧ Q'su → Q'tu
+  { // Closure: ⋀ᵢ∈{0,1,2} (Cᵢ ∧ Pᵢ) ∧ F₀₁[L] ∧ Q₀₂ → Q₁₂
     unsigned closure_guard{1};
     for (unsigned i = 0; i < 3; ++i)
       closure_guard = conj(closure_guard, W[i].C, W[i].P);
@@ -513,20 +522,20 @@ void ranked(const std::array<predicates, times> &W, //
     unsigned closure = imply(closure_antecedent, closure_consequent);
     aiger_add_output(check, aiger_not(closure), "Closure");
   }
-  { // Consistent: ∧i∈{s,t,u}(C'i ∧ P'i) ∧ F'st[L'] ∧ F'tu[L']
-    // ∧ Q'st ∧ Q'tu → ∧q∈Q(q'st → q'tu)
-    unsigned consistent_guard{1};
+  { // Stable: ⋀ᵢ∈{0,1,2} (Cᵢ ∧ Pᵢ) ∧ F₀₁[L] ∧ F₁₂[L] ∧ Q₀₁ ∧ Q₁₂
+    // → ⋀q∈Q (q₀₁ → q₁₂)
+    unsigned stable_guard{1};
     for (unsigned i = 0; i < 3; ++i)
-      consistent_guard = conj(consistent_guard, W[i].C, W[i].P);
-    unsigned consistent_antecedent =
-        conj(consistent_guard, W[0].F, W[1].F, Qst, Qtu);
-    unsigned consistent_consequent{1};
+      stable_guard = conj(stable_guard, W[i].C, W[i].P);
+    unsigned stable_antecedent =
+        conj(stable_guard, W[0].F, W[1].F, Qst, Qtu);
+    unsigned stable_consequent{1};
     assert(Qst_lits.size() == Qtu_lits.size());
     for (unsigned i = 0; i < Qst_lits.size(); i++)
-      consistent_consequent =
-          conj(consistent_consequent, imply(Qst_lits[i], Qtu_lits[i]));
-    unsigned consistent = imply(consistent_antecedent, consistent_consequent);
-    aiger_add_output(check, aiger_not(consistent), "Consistent");
+      stable_consequent =
+          conj(stable_consequent, imply(Qst_lits[i], Qtu_lits[i]));
+    unsigned stable = imply(stable_antecedent, stable_consequent);
+    aiger_add_output(check, aiger_not(stable), "Stable");
   }
 }
 

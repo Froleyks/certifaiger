@@ -1,0 +1,9 @@
+aag 3 0 3 0 0 0 1 1 0
+2 1
+4 2
+6 4
+7
+0
+c
+Shift register: 000 -> 100 -> 110 -> 111. Constraint !l2 excludes 111.
+The empty justice group requires absence of infinite constrained traces.

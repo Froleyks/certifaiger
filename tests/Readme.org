@@ -1,15 +1,13 @@
 The witnesses listed in =expected-invalid= are faulty for various reasons.
 
-Run all test with
+Run all tests with
 #+begin_src bash
 make
 #+end_src
 
-The =Makefile= checks every =*_witness.*= file in parallel against the matching
-model file obtained by replacing =witness= with =model= in the file name.
+The =Makefile= checks every =*_witness.*= file in parallel against the matching model file, obtained by replacing the first =witness= with =model= in the file name.
 Invalid witnesses are printed unless they are listed in =expected-invalid=.
-Should one of the witnesses expected to be invalid be validated by the checker
-it will be counted as a failure and appear indented.
+Should the checker accept a witness expected to be invalid, it is counted as a failure and appears indented.
 
 * Illustration of compositional certification in a model checking pipeline with preprocessing
 01_model.aag 01_witness.aag
@@ -40,13 +38,32 @@ intervention_mapping_implicit_model.aag intervention_mapping_implicit_witness.aa
 intervention_mapping_explicit_model.aag intervention_mapping_explicit_witness.aag
 
 A k-liveness run adding a single extra live.
-The explicit intervention mapping matches the default implicit mapping, which replaces each latches next state function with the latches value in the second (next) state.
+The explicit intervention mapping matches the default implicit mapping, which replaces each latch's next-state function with the latch's value in the second (next) state.
 
 * Stress test
 stress_model.aig stress_witness.aig
 
-* Invalid: witness with non stratified reset
+* Liveness padding with false in the model
+liveness_pad_false_model.aag liveness_pad_false_witness.aag
+
+Padding is symmetric: in each liveness group, missing model signals are replaced with false and missing witness signals with true.
+Without this, the following model could not be certified.
+It has an empty justice group and admits two transitions from reset before its constraint fails.
+The witness supplies a $Q'$ encoding reverse reachability under $C$.
+
+* Liveness padding with true in the witness
+liveness_pad_true_model.aag liveness_pad_true_witness.aag
+
+The witness lacks the model's second justice signal, which is padded with true.
+The Liveness check then requires the model signal.
+
+* Invalid: liveness padding with false and an infinite constrained trace
+liveness_pad_false_loop_model.aag liveness_pad_false_loop_witness.aag
+
+Removing the constraint admits a reachable self-loop; Decrease must fail.
+
+* Invalid: witness with non-stratified reset
 negated_reset_model.aag negated_reset_witness.aag
 
-* Invalid: Extending liveness signals in the witness to meet closure is not valid
+* Invalid: extending liveness signals in the witness to meet Closure
 extending_liveness_signal_model.aag extending_liveness_signal_witness.aag

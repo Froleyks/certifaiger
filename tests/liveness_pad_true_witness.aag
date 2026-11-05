@@ -1,0 +1,17 @@
+aag 10 0 3 0 7 1 1 1 0
+2 8
+4 10
+6 12
+14
+7
+1
+20
+8 1 1
+10 2 1
+12 4 1
+14 4 3
+16 2 9
+18 4 11
+20 17 19
+c
+The missing second signal is padded with true; Liveness requires the model signal.

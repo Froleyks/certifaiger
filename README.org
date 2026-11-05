@@ -15,7 +15,7 @@ The [[https://github.com/Froleyks/certifaiger/blob/main/scripts/README.org][scri
 ** Motivation
 Model checking is an essential technique for hardware design.
 For unsafe circuits, those that violate the property being checked, it is usually easy to produce a trace to demonstrate the flaw.
-In cases where the model checking succeeds, a certificate should be produced that proves the property indeed holds for all possible traces.
+In cases where model checking succeeds, a certificate should be produced that proves the property indeed holds for all possible traces.
 We propose /witness circuits/ as a format for these certificates.
 A witness circuit generalizes the concept of an inductive invariant.
 
@@ -29,9 +29,9 @@ to refer to the symbolic formulas encoding that:
 - The safety property holds, i.e. all /bad/ signals are unset.
 - The liveness property (combination of fairness and justice) holds.
 - The latches in $L$ are in their reset.
-- The latches in $L_1$ are equal to their /next/ state functions applied to $L_0, I_0$. The two copies of the latches and inputs also implicitly define two temporal copies of the other formulas, i.e., $R_0$, $R_1$, $C_0$, $C_1$, \dots
+- The latches in $L_t$ are equal to their /next/ state functions applied to $L_s, I_s$. The two copies of the latches and inputs also implicitly define two temporal copies of the other formulas, i.e., $R_s$, $R_t$, $C_s$, $C_t$, \dots
 
-These formulas can be encoded as combinatorial AIGER circuits by replacing latches with inputs, resulting in a DAG with a single output and leaves ending in inputs or constants.
+These formulas can be encoded as combinational AIGER circuits by replacing latches with inputs, resulting in a DAG with a single output and leaves ending in inputs or constants.
 
 Note that we use a (slightly) modified version of the AIGER 1.9 format.
 Models and witnesses may use /reset functions/, that is,
@@ -40,26 +40,26 @@ instead of just constants (or staying uninitialized).
 
 For a model $M$ and witness circuit $W$,
 let $R, C, F, P, Q, I, L$ and their primed versions be the formulas from above and the sets of all inputs and latches in the respective circuit.
-Let $K$ be the mapped shared latches between model and witness.
+Let $K$ be the latches shared between model and witness via the mapping.
 Certifaiger uses three time points $s,t,u$ and checks:
 *** Simulation
-| Reset      | R_{s}{K} \wedge C_{s} \rightarrow R'_{s}{K} \wedge C'_{s}                        |
-| Transition | F_{st}{K} \wedge C_{s} \wedge C_{t} \wedge C'_{s} \rightarrow F'_{st}{K} \wedge C'_{t}               |
-| Safety     | C_{s} \wedge C'_{s} \wedge P'_{s} \rightarrow P_{s}                                  |
+| Reset      | R_{s}{K} \wedge C_{s} \rightarrow R'_{s}{K} \wedge C'_{s}                                                                      |
+| Transition | F_{st}{K} \wedge C_{s} \wedge C_{t} \wedge C'_{s} \rightarrow F'_{st}{K} \wedge C'_{t}                                         |
+| Safety     | C_{s} \wedge C'_{s} \wedge P'_{s} \rightarrow P_{s}                                                                            |
 | Liveness   | \wedge_{i\in s,t}(C_{i} \wedge C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \rightarrow \wedge_{q\in Q}(q'_{st}\rightarrow q_{st}) |
 *** Inductive
-| Base      | R'_{s}{L'} \wedge C'_{s} \rightarrow P'_{s}             |
-| Inductive | F'_{st}{L'} \wedge C'_{s} \wedge C'_{t} \wedge P'_{s} \rightarrow P'_{t} |
+| Base       | R'_{s}{L'} \wedge C'_{s} \rightarrow P'_{s}                              |
+| Inductive  | F'_{st}{L'} \wedge C'_{s} \wedge C'_{t} \wedge P'_{s} \rightarrow P'_{t} |
 *** Ranked
-| Decrease   | \wedge_{i\in s,t}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \rightarrow Q'_{ts}                                          |
-| Closure    | \wedge_{i\in s,t,u}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \wedge Q'_{su} \rightarrow Q'_{tu}                                 |
-| Consistent | \wedge_{i\in s,t,u}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \wedge F'_{tu}{L'} \wedge Q'_{st} \wedge Q'_{tu} \rightarrow \wedge_{q\in Q'}(q'_{st}\rightarrow q'_{tu}) |
+| Decrease   | \wedge_{i\in s,t}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \rightarrow Q'_{ts}                                                                                        |
+| Closure    | \wedge_{i\in s,t,u}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \wedge Q'_{su} \rightarrow Q'_{tu}                                                                       |
+| Stable     | \wedge_{i\in s,t,u}(C'_{i} \wedge P'_{i}) \wedge F'_{st}{L'} \wedge F'_{tu}{L'} \wedge Q'_{st} \wedge Q'_{tu} \rightarrow \wedge_{q\in Q}(q'_{st}\rightarrow q'_{tu}) |
 
 Here $Q'$ is used as the disjunction of all signals in one liveness property (fairness + justice).
 If a witness simulates a model, its safety and liveness imply the same properties in the model.
 An inductive circuit is safe, and a ranked circuit is live.
 
-The validity of these formulas is checked by encoding their negation into combinatorial circuits, translating them to CNF using [[https://github.com/arminbiere/aiger][aigtocnf]], and checking unsatisfiability with [[https://github.com/arminbiere/kissat][Kissat]] or any other SAT solver.
+The validity of these formulas is checked by encoding their negation into combinational circuits, translating them to CNF using [[https://github.com/arminbiere/aiger][aigtocnf]], and checking unsatisfiability with [[https://github.com/arminbiere/kissat][Kissat]] or any other SAT solver.
 When built with ~make lrat-trim~, [[https://github.com/arminbiere/cadical][CaDiCaL]] is used instead and LRAT proofs are streamed directly into [[https://github.com/arminbiere/lrat-trim][lrat-trim]].
 For even higher assurance, the fully verified [[https://github.com/lammich/lrat_isa][lrat_isa]] offers similar performance, but requires the Boost library to build.
 
@@ -90,7 +90,7 @@ The number after MAPPING specifies the size of the mapping,
 and the following lines list witness literals followed by simulated model literals.
 
 The /Intervention/ mapping is similar and allows a witness to define its liveness signals as edge predicates in the state space.
-Whenever a witness liveness signal q'_{ij} is encoded in the conditions above, the right-hand side is replaced with the left-hand side in copy ~j~.
+Whenever a witness liveness signal $q'_{st}$ is encoded in the conditions above, the right-hand side is replaced with the left-hand side in copy $t$.
 To define intervention mappings, use '<' in the symbol table or a comment beginning with INTERVENTION.
 
 To allow translation between the ASCII and binary formats without breaking the mapping, Certifaiger enforces consecutive indexing for inputs and latches, even in ASCII format.
@@ -99,15 +99,15 @@ While not required, it is recommended to include a comment starting with 'WITNES
 
 If no mapping information is found, Certifaiger assumes that
 the first $n$ inputs in the model are simulated by the first $n$ inputs in the witness, and the first $m$ latches by the first $m$ latches in the witness.
-The default intervention replaces, the next-state function literal of each latch with the latch value in the next (second index) state.
+The default intervention replaces the next-state function literal of each latch with the latch value in the next (second index) state.
 The safety property is the conjunction of all negated bad signals.
 For old AIGER files without bad or justice properties, outputs are treated as bad signals.
 Check out the [[https://github.com/Froleyks/certifaiger/blob/main/tests][tests]] directory.
 ** Stratified Reset
 A circuit is said to be stratified if the syntactic dependency graph induced by its reset function is acyclic.
-This is usually not a big restriction and fairly common in practice.
+Stratified resets are common in practice, so this is rarely a restriction.
 Since in the original AIGER format latches can only be reset to constants, stratification is trivial.
-The /semantic dependency graph/ is the subset of the syntactic dependency graph,
+The /semantic dependency graph/ is the subgraph of the syntactic dependency graph
 where an edge $(a, b)$ indicates that
 an assignment exists where a change in $b$ would imply a change in $a$.
 
