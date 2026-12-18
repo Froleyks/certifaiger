@@ -1,0 +1,5 @@
+aag 1 0 1 0 0 1
+2 1 0
+2
+c
+The latch resets to false matching the mapped constant but becomes true.

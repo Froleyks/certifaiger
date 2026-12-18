@@ -26,13 +26,20 @@ struct predicates {
   unsigned R{1}, RK{1}, F{1}, FK{1}, C{1}, P{1};
 };
 
+// Inputs, latches, and AND gates are numbered consecutively, and every AND
+// gate only uses smaller literals. The encoding below relies on this order.
 bool reencoded(const aiger *circuit) {
   unsigned l{};
   for (unsigned i = 0; i < circuit->num_inputs; ++i)
     if (circuit->inputs[i].lit != 2 * (++l)) return false;
   for (unsigned i = 0; i < circuit->num_latches; ++i)
     if (circuit->latches[i].lit != 2 * (++l)) return false;
-  return true;
+  for (unsigned i = 0; i < circuit->num_ands; ++i) {
+    const aiger_and *a = circuit->ands + i;
+    if (a->lhs != 2 * (++l) || a->rhs0 >= a->lhs || a->rhs1 >= a->lhs)
+      return false;
+  }
+  return l == circuit->maxvar;
 }
 
 // Parse command-line arguments, initialize aigs
@@ -246,6 +253,40 @@ std::array<std::vector<std::pair<unsigned, unsigned>>, 2> read_mapping() {
   }
 
   return {shared, interventions};
+}
+
+// Shared literals are substituted into the model, so each model input or latch
+// must stay a free variable in the checks: it has to be mapped to its own
+// witness input or latch. Constants, gates, or a witness variable shared by
+// several model literals would restrict the model states considered, while
+// Reset and Transition constrain model latches only in their antecedents.
+bool valid_shared(const std::vector<std::pair<unsigned, unsigned>> &shared) {
+  std::vector<bool> used(witness->maxvar + 1);
+  for (auto [w, m] : shared) {
+    if (w > 2 * witness->maxvar + 1 || m > 2 * model->maxvar + 1) {
+      std::cerr << "Mapping " << w << " " << m << " out of range\n";
+      return false;
+    }
+    if (aiger_is_constant(w) ||
+        (!aiger_is_input(witness, w) && !aiger_is_latch(witness, w))) {
+      std::cerr << "Mapping " << w << " " << m
+                << " is not from a witness input or latch\n";
+      return false;
+    }
+    if (aiger_is_constant(m) ||
+        (!aiger_is_input(model, m) && !aiger_is_latch(model, m))) {
+      std::cerr << "Mapping " << w << " " << m
+                << " is not to a model input or latch\n";
+      return false;
+    }
+    if (used[aiger_lit2var(w)]) {
+      std::cerr << "Mapping " << w << " " << m
+                << " reuses a witness input or latch\n";
+      return false;
+    }
+    used[aiger_lit2var(w)] = true;
+  }
+  return true;
 }
 
 // Create three copies of the merged witness and model circuits with latches
@@ -544,6 +585,7 @@ void ranked(const std::array<predicates, times> &W, //
 int main(int argc, char *argv[]) {
   auto check_path = initialize(argc, argv);
   const auto [shared, interventions] = read_mapping();
+  if (!valid_shared(shared)) std::cerr << "Invalid shared mapping\n", exit(1);
   if (!stratified(witness, shared))
     std::cerr << "Unmapped witness resets not stratified\n", exit(1);
   const auto map = unroll(shared);

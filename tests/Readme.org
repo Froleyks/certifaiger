@@ -15,7 +15,6 @@ Should the checker accept a witness expected to be invalid, it is counted as a f
 03_factor_model.aag 03_factor_witness.aag
 
 * Flexible mapping between model and witness
-map_gate_model.aag map_gate_witness.aag
 latch_to_input_model.aag latch_to_input_witness.aag
 
 * Combined shared and intervention mappings
@@ -67,3 +66,34 @@ negated_reset_model.aag negated_reset_witness.aag
 
 * Invalid: extending liveness signals in the witness to meet Closure
 extending_liveness_signal_model.aag extending_liveness_signal_witness.aag
+
+* Invalid: constant sources in the shared mapping
+constant_mapping_model.aag constant_mapping_witness.aag
+constant_mapping_true_model.aag constant_mapping_true_witness.aag
+constant_mapping_negated_model.aag constant_mapping_negated_witness.aag
+constant_mapping_reset_model.aag constant_mapping_reset_witness.aag
+constant_mapping_next_model.aag constant_mapping_next_witness.aag
+constant_mapping_uninitialized_model.aag constant_mapping_uninitialized_witness.aag
+constant_mapping_input_model.aag constant_mapping_input_witness.aag
+
+Each model is unsafe.
+The empty witness maps a constant onto the model's only latch or input, e.g. =MAPPING 1= followed by =0 2=.
+The substitution hard-wires the model literal in every frame, while Reset and Transition constrain model latches only in their antecedents.
+Variants cover the constant true (=1 2=), a negated model literal (=0 3=), a latch whose reset differs from the constant, a latch whose reset matches but whose next state does not, an uninitialized latch, and an input.
+
+* Invalid: shared mapping that does not keep model literals free
+gate_mapping_model.aag gate_mapping_witness.aag
+shared_alias_model.aag shared_alias_witness.aag
+map_gate_model.aag map_gate_witness.aag
+
+Every model input or latch in the mapping must be simulated by its own witness input or latch.
+The first witness maps the gate =i & !i= onto the latch of an unsafe model, which acts like the constant false.
+The second maps one witness latch onto two model latches, which forces them to be equal.
+The third maps a gate onto a model latch, which was allowed before and is now rejected.
+
+* Invalid: AND gates out of order
+unordered_and_witness_model.aag unordered_and_witness_witness.aag
+unordered_and_model_model.aag unordered_and_model_witness.aag
+
+Both circuits must be reencoded: inputs, latches, and AND gates numbered consecutively, with every AND gate using only smaller literals.
+In each pair one circuit defines gate =4= from the later gate =6=, which crashed the checker before and is now rejected with an error.

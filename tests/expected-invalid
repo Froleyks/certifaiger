@@ -1,3 +1,15 @@
 negated_reset_witness.aag
 extending_liveness_signal_witness.aag
 liveness_pad_false_loop_witness.aag
+constant_mapping_input_witness.aag
+constant_mapping_negated_witness.aag
+constant_mapping_next_witness.aag
+constant_mapping_reset_witness.aag
+constant_mapping_true_witness.aag
+constant_mapping_uninitialized_witness.aag
+constant_mapping_witness.aag
+gate_mapping_witness.aag
+shared_alias_witness.aag
+map_gate_witness.aag
+unordered_and_witness_witness.aag
+unordered_and_model_witness.aag

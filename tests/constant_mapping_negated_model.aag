@@ -1,0 +1,5 @@
+aag 1 0 1 0 0 1
+2 3 0
+3
+c
+The latch toggles and its negation is bad in the reset state.

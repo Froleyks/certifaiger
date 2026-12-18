@@ -78,16 +78,17 @@ c
 WITNESS o0 model.aig shasum 9f1747da5a7dd981c9dac13f4077c8e31c9ce50d
 #+end_example
 
-Certifaiger also allows latches and inputs to be mapped to gates in the witness circuit, which might be necessary for certifying certain techniques (e.g. retiming).
-However, since those cannot be expressed in the symbol table, the mapping has to be specified in a comment as follows:
+The mapping can also be specified in a comment as follows:
 #+begin_example
 c
 MAPPING 2
-12 2
-17 4
+2 2
+5 4
 #+end_example
 The number after MAPPING specifies the size of the mapping,
 and the following lines list witness literals followed by simulated model literals.
+Both literals must be inputs or latches, and each witness input or latch may simulate at most one model literal.
+Mapping a constant or a gate onto a model input or latch would fix or restrict its value in every state, without checking that the model admits only those values.
 
 The /Intervention/ mapping is similar and allows a witness to define its liveness signals as edge predicates in the state space.
 Whenever a witness liveness signal $q'_{st}$ is encoded in the conditions above, the right-hand side is replaced with the left-hand side in copy $t$.

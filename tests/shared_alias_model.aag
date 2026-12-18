@@ -1,0 +1,7 @@
+aag 3 0 2 0 1 1
+2 1 0
+4 0 0
+6
+6 2 5
+c
+The first latch becomes true, the second stays false; bad in the second state.

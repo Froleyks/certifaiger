@@ -1,0 +1,5 @@
+aag 1 0 1 0 0 1
+2 2 2
+2
+c
+The uninitialized latch keeps its initial value and is bad.
